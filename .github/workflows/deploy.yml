@@ -1,0 +1,26 @@
+name: Deploy to Kubernetes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "k8s/**"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Copy manifests to control plane and apply
+        env:
+          SSHPASS: ${{ secrets.CP_PASSWORD }}
+          CP_USER: ${{ secrets.CP_USER }}
+          CP_HOST: ${{ secrets.CP_HOST }}
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y sshpass
+          OPTS="-o StrictHostKeyChecking=no -o ConnectTimeout=20"
+          sshpass -e scp $OPTS -r k8s "$CP_USER@$CP_HOST:~/"
+          sshpass -e ssh $OPTS "$CP_USER@$CP_HOST" "kubectl apply -R -f ~/k8s && kubectl get pods -o wide"
